@@ -1,0 +1,12 @@
+[project]
+name = "travel-ai-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain>=1.4.3",
+    "langchain-ollama>=1.1.0",
+    "langgraph>=1.2.12",
+    "python-dotenv>=1.2.4",
+]

@@ -1,0 +1,34 @@
+
+from langchain.messages import HumanMessage, SystemMessage
+from langchain_ollama import ChatOllama
+from langgraph.types import interrupt
+
+from app.state import TripState
+from constants import MODEL
+
+question_llm = ChatOllama(model=MODEL)
+
+def compose_question(state: TripState):
+    items = "\n".join(f"- {m}" for m in state["missing"])
+    response = question_llm.invoke([
+        SystemMessage(content=f"""You are a travel planning assistant.
+Before planning the trip, you need the user to resolve these items:
+{items}
+
+Items starting with "fix:" are problems with details the user already gave.
+Briefly say what's wrong, then ask for the corrected value.
+Other items are field names for details the user hasn't given yet. Ask for them in plain language.
+
+Combine everything into one short, friendly message.
+Don't ask about anything else, and don't suggest values."""),
+        *state["messages"],
+    ])
+    return {
+        "messages": [response],
+        "clarify_rounds": state.get("clarify_rounds", 0) + 1,
+    }
+
+def wait_user_response(state: TripState):
+    question = state["messages"][-1].content
+    answer = interrupt({"type": "clarify", "question": question})
+    return {"messages": [HumanMessage(content=answer)]}
