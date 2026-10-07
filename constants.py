@@ -1,1 +1,1 @@
-MODEL="gpt-oss:20b-cloud"
+MODEL="qwen3.8:latest"

@@ -37,7 +37,7 @@ def build_intake_graph(checkpointer=None):
     g.add_node("wait_user_response", wait_user_response)
     g.add_node("give_up", give_up)
 
-    g.add_edge(START, extract)
+    g.add_edge(START, "extract")
     g.add_conditional_edges("extract", route_extract, ["compose_question", "give_up", END])
     g.add_edge("compose_question", "wait_user_response")
     g.add_edge("wait_user_response", "extract")

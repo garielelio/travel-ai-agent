@@ -9,7 +9,7 @@ from constants import MODEL
 question_llm = ChatOllama(model=MODEL)
 
 def compose_question(state: TripState):
-    items = "\n".join(f"- {m}" for m in state["missing"])
+    items = "\n".join(f"- {m}" for m in state["missing_spec"])
     response = question_llm.invoke([
         SystemMessage(content=f"""You are a travel planning assistant.
 Before planning the trip, you need the user to resolve these items:
