@@ -1,1 +1,1 @@
-MODEL="qwen3.8:latest"
+HAIKU="claude-haiku-5-5"

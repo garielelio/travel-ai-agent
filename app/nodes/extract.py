@@ -1,11 +1,17 @@
 
+from dotenv import load_dotenv
+
+from helper import log
+load_dotenv()
+
 from datetime import date
 
 from langchain.messages import SystemMessage
-from langchain_ollama import ChatOllama
+# from langchain_ollama import ChatOllama
+from langchain_anthropic import ChatAnthropic
 from pydantic import ValidationError
 from app.state import DraftTripSpec, TripSpec, TripState
-from constants import MODEL
+from constants import HAIKU
 
 
 PLANNER_PROMPT = """You extract trip details from a conversation. Today is {today}.
@@ -15,18 +21,23 @@ If later messages change a detail, the latest message wins."""
 
 REQUIRED = ["origin", "destination", "start_date", "end_date", "budget"]
 
-llm = ChatOllama(model=MODEL)
+llm = ChatAnthropic(model=HAIKU)
 
 structured_llm = llm.with_structured_output(DraftTripSpec)
 
 # This is the node that will extract the user input and fill it into the TripSpec
 def extract(state: TripState):
+    log("Starting Extract Node...")
     draft = structured_llm.invoke([
         SystemMessage(PLANNER_PROMPT.format(today=date.today().isoformat())),
         *state["messages"]
     ])
 
+    log(f"Draft: {draft}")
+
     missing_info = [f for f in REQUIRED if getattr(draft, f) is None]
+
+    log(f"Missing Info: {missing_info}")
 
     if missing_info:
         return {

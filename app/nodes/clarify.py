@@ -1,12 +1,21 @@
+from dotenv import load_dotenv
+
+from helper import log
+load_dotenv()
 
 from langchain.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
+# from langchain_ollama import ChatOllama
+from langchain_anthropic import ChatAnthropic
 from langgraph.types import interrupt
 
 from app.state import TripState
-from constants import MODEL
+from constants import HAIKU
 
-question_llm = ChatOllama(model=MODEL)
+
+# question_llm = ChatOllama(model=MODEL)
+
+question_llm = ChatAnthropic(model=HAIKU)
+
 
 def compose_question(state: TripState):
     items = "\n".join(f"- {m}" for m in state["missing_spec"])
@@ -29,6 +38,7 @@ Don't ask about anything else, and don't suggest values."""),
     }
 
 def wait_user_response(state: TripState):
+    log("Waiting for user response...")
     question = state["messages"][-1].content
     answer = interrupt({"type": "clarify", "question": question})
     return {"messages": [HumanMessage(content=answer)]}
