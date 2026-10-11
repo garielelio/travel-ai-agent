@@ -4,16 +4,10 @@ from langgraph.graph import StateGraph, add_messages, START, END
 
 from app.nodes.extract import extract
 from app.nodes.clarify import compose_question, wait_user_response
-from app.state import TripSpec
+from app.state import IntakeState, TripSpec
 from helper import log
 
 MAX_CLARIFY_ROUNDS = 3
-
-class IntakeState(TypedDict):
-    messages: Annotated[list[BaseMessage], add_messages]
-    spec: TripSpec | None
-    clarify_rounds: int
-    missing_spec: list[str]
 
 def give_up(state: IntakeState):
     return {
