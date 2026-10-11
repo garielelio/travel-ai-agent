@@ -5,7 +5,7 @@ from langgraph.graph import StateGraph, add_messages, START, END
 from app.nodes.extract import extract
 from app.nodes.clarify import compose_question, wait_user_response
 from app.state import IntakeState, TripSpec
-from helper import log
+from helper import logger
 
 MAX_CLARIFY_ROUNDS = 3
 
@@ -20,11 +20,11 @@ def give_up(state: IntakeState):
 
 def route_extract(state: IntakeState):
     if not state["missing_spec"]:
-        log("Routing to end node...")
-        log(f"Current State Spec: {state['spec']}")
+        logger.info("Routing to end node...")
+        logger.info(f"Current State Spec: {state['spec']}")
         return END
     if state.get("clarify_rounds", 0) >= MAX_CLARIFY_ROUNDS:
-        log("Model Gave Up...")
+        logger.info("Model Gave Up...")
         return "give_up"
     return "compose_question"
 

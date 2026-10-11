@@ -1,7 +1,7 @@
 
 from dotenv import load_dotenv
 
-from helper import log
+from helper import logger
 load_dotenv()
 
 from datetime import date
@@ -27,17 +27,17 @@ structured_llm = llm.with_structured_output(DraftTripSpec)
 
 # This is the node that will extract the user input and fill it into the TripSpec
 def extract(state: TripState):
-    log("Starting Extract Node...")
+    logger.info("Starting Extract Node...")
     draft = structured_llm.invoke([
         SystemMessage(PLANNER_PROMPT.format(today=date.today().isoformat())),
         *state["messages"]
     ])
 
-    log(f"Draft: {draft}")
+    logger.info(f"Draft: {draft}")
 
     missing_info = [f for f in REQUIRED if getattr(draft, f) is None]
 
-    log(f"Missing Info: {missing_info}")
+    logger.info(f"Missing Info: {missing_info}")
 
     if missing_info:
         return {

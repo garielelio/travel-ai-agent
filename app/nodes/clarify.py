@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
 
-from helper import log
+from helper import logger
 load_dotenv()
 
 from langchain.messages import HumanMessage, SystemMessage
@@ -38,7 +38,7 @@ Don't ask about anything else, and don't suggest values."""),
     }
 
 def wait_user_response(state: TripState):
-    log("Waiting for user response...")
+    logger.info("Waiting for user response...")
     question = state["messages"][-1].content
     answer = interrupt({"type": "clarify", "question": question})
     return {"messages": [HumanMessage(content=answer)]}
