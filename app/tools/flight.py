@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.state import FlightDetails, Option
 from app.tools.serpapi import serpapi_search
@@ -17,7 +17,14 @@ class FlightSearchInput(BaseModel):
     outbound_date: str = Field(description="Outbound flight date. The format is YYYY-MM-DD")
     return_date: str = Field(description="Return flight date. The format is YYYY-MM-DD")
     adults: int = Field(default=1, ge=1, description="Number of adult passengers")
-    currency: str = Field(default="USD", description="Currency for flight prices")
+    currency: str = Field("USD", min_length=3, max_length=3, description="Currency for flight prices")
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.return_date <= self.outbound_date:
+            raise ValueError("return_date must be after outbound_date")
+        self.currency = self.currency.upper()
+        return self
 
 def convert_to_option(flight: dict, params: dict, page_url: str, quoted_at: datetime) -> Option:
     legs = flight["flights"]
