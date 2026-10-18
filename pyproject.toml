@@ -8,6 +8,7 @@ dependencies = [
     "langchain>=1.4.3",
     "langchain-anthropic>=1.7.5",
     "langchain-ollama>=1.1.0",
+    "langchain-tavily>=0.2.18",
     "langgraph>=1.2.12",
     "python-dotenv>=1.2.4",
     "serpapi>=1.1.2",

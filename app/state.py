@@ -95,6 +95,8 @@ class ActivityDetails(BaseModel):
     on_date: date | None = None                 # not "date": a field named like its type breaks pydantic
     time_slot: str | None = None
     duration_hours: float | None = None
+    duration_text: str | None = None            # as the page states it, e.g. "4 hours", "full day"
+    description: str | None = None              # one sentence: what it is, what's included
 
 
 class Option(BaseModel):
