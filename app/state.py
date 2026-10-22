@@ -168,8 +168,46 @@ class TripState(TypedDict):
     itinerary: dict | None
     budget_ok: bool
     revisions: int
+    research_feedback: dict[str, str] | None    # {domain: what to change}; None = research everything
+    export_path: str | None
     approval: dict | None
     # booking: reserved, filled in later phases
     selections: dict[str, list[str]] | None     # {"transport": ["flight-3f9a2c"], ...}, set at approval
     travelers_info: list[TravelerProfile] | None  # PII: strip or encrypt before using SqliteSaver
     bookings: list[BookingHandoff]
+
+# ─────────────────────────────────────────────────────────────── itinerary
+
+class ItineraryItem(BaseModel):
+    time: str = ""                              # "14:30" (24h); empty if the planner gave no valid time
+    title: str
+    option_id: str | None = None                # the research Option this uses; None for suggestions
+    suggestion: bool = False                    # True = planner's idea, not researched: no price, no link
+    note: str = ""
+
+
+class DayPlan(BaseModel):
+    day: int                                    # 1-based
+    date: date
+    title: str
+    items: list[ItineraryItem] = []
+
+
+class Itinerary(BaseModel):
+    """The options the plan uses, plus the timed day-by-day schedule written by the planner."""
+    transport: Option | None = None
+    lodging: Option | None = None
+    activities: list[Option] = []
+    days: list[DayPlan] = []                    # empty if the planner failed (fallback choice only)
+    currency: str
+    budget: float
+    reasoning: str = ""                         # the planner's explanation of its choices
+
+    def chosen(self) -> list[Option]:
+        return [o for o in (self.transport, self.lodging, *self.activities) if o is not None]
+
+    def total(self) -> float:
+        return round(sum(o.price for o in self.chosen()), 2)
+
+    def remaining(self) -> float:
+        return round(self.budget - self.total(), 2)
