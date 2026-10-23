@@ -1,5 +1,6 @@
 from dotenv import load_dotenv
 from langgraph.graph import END, START, StateGraph
+from app.nodes.export import export_itinerary
 from app.nodes.review import interpret_feedback, review, route_after_review
 from app.nodes.itinerary import build_itinerary, prepare_research, route_after_validate, validate_budget
 from app.nodes.transport import transport_node
@@ -36,7 +37,7 @@ def build_graph(checkpointer = None, nodes: dict | None = None):
     g.add_node("validate_budget", validate_budget)
     g.add_node("review", review)
     g.add_node("interpret_feedback", interpret_feedback)
-    # g.add_node("export_itinerary", export_itinerary)
+    g.add_node("export_itinerary", export_itinerary)
     # g.add_node("booking_handoff", booking_handoff)
 
     g.add_edge(START, "intake")
