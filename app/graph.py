@@ -1,5 +1,6 @@
 from dotenv import load_dotenv
 from langgraph.graph import END, START, StateGraph
+from app.nodes.review import interpret_feedback, review, route_after_review
 from app.nodes.itinerary import build_itinerary, prepare_research, route_after_validate, validate_budget
 from app.nodes.transport import transport_node
 from app.nodes.lodging import lodging_node
@@ -33,8 +34,8 @@ def build_graph(checkpointer = None, nodes: dict | None = None):
         g.add_node(name, nodes[name])
     g.add_node("build_itinerary", build_itinerary)
     g.add_node("validate_budget", validate_budget)
-    # g.add_node("review", review)
-    # g.add_node("interpret_feedback", interpret_feedback)
+    g.add_node("review", review)
+    g.add_node("interpret_feedback", interpret_feedback)
     # g.add_node("export_itinerary", export_itinerary)
     # g.add_node("booking_handoff", booking_handoff)
 
@@ -45,9 +46,9 @@ def build_graph(checkpointer = None, nodes: dict | None = None):
     g.add_edge(RESEARCH, "build_itinerary")             # join: runs once, after all three finish
     g.add_edge("build_itinerary", "validate_budget")
     g.add_conditional_edges("validate_budget", route_after_validate, [*RESEARCH, "review"])
-    # g.add_edge("review", "interpret_feedback")
-    # g.add_conditional_edges("interpret_feedback", route_after_review,
-    #                         ["export_itinerary", "build_itinerary", "review", *RESEARCH, END])
+    g.add_edge("review", "interpret_feedback")
+    g.add_conditional_edges("interpret_feedback", route_after_review,
+                            ["export_itinerary", "build_itinerary", "review", *RESEARCH, END])
     # g.add_edge("export_itinerary", "booking_handoff")
     # g.add_edge("booking_handoff", END)
     
