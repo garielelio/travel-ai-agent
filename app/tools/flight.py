@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from urllib.parse import parse_qsl
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, model_validator
@@ -57,6 +58,40 @@ def convert_to_option(flight: dict, params: dict, page_url: str, quoted_at: date
         ),
     )
 
+
+
+def _all_flights(data: dict) -> list[dict]:
+    return data.get("best_flights", []) + data.get("other_flights", [])
+
+
+def resolve_flight_booking(o: Option) -> tuple[str, dict] | None:
+    """Find the seller's checkout request for a chosen flight: (url, form fields to POST).
+
+    A round-trip outbound result only has a departure_token, so we first take the best matching
+    return flight (which yields a booking_token), then ask for the booking options. Prefers booking
+    with the airline itself over a travel agency. Returns None when SerpApi has nothing.
+    """
+    base = {k: v for k, v in o.search_params.items() if k not in ("departure_token", "booking_token")}
+    token = o.provider_ref.get("booking_token")
+    if not token and (dep := o.provider_ref.get("departure_token")):
+        returns = _all_flights(serpapi_search({**base, "departure_token": dep}))
+        token = next((r["booking_token"] for r in returns if r.get("booking_token")), None)
+    if not token:
+        return None
+
+    options = serpapi_search({**base, "booking_token": token}).get("booking_options", [])
+    requests = []
+    for opt in options:
+        part = opt.get("together") or opt.get("separate") or {}
+        if part.get("booking_request", {}).get("url"):
+            requests.append(part)
+    if not requests:
+        return None
+
+    airline = (o.details.airline if o.details else "").lower()
+    pick = next((p for p in requests if airline and airline in (p.get("book_with") or "").lower()), requests[0])
+    req = pick["booking_request"]
+    return req["url"], dict(parse_qsl(req.get("post_data") or ""))
 
 
 @tool(

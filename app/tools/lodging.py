@@ -39,6 +39,23 @@ def _to_option(p: dict, params: dict, page_url: str, nights: int, quoted_at: dat
         rating=p.get("overall_rating"),
     )
 
+def resolve_hotel_booking(o: Option) -> str | None:
+    """Find a direct booking link for a chosen hotel (the hotel's own site if offered, else the cheapest)."""
+    token = o.provider_ref.get("property_token")
+    if not token:
+        return None
+    p = o.search_params
+    data = serpapi_search({"engine": "google_hotels", "property_token": token, "q": p.get("q", o.title),
+                           "check_in_date": p["check_in_date"], "check_out_date": p["check_out_date"],
+                           "adults": p.get("adults", 1), "currency": p.get("currency", o.currency), "hl": "en"})
+    offers = [f for f in data.get("featured_prices", []) + data.get("prices", []) if f.get("link")]
+    if not offers:
+        return None
+    official = next((f for f in offers if f.get("official")), None)
+    cheapest = min(offers, key=lambda f: (f.get("rate_per_night") or {}).get("extracted_lowest") or float("inf"))
+    return (official or cheapest)["link"]
+
+
 @tool(response_format="content_and_artifact")
 def search_hotels(location: str, check_in: str, check_out: str, adults: int = 1, currency: str = "USD", max_price_per_night: int | None = None):
     """Search hotels and vacation rentals on Google Hotels.

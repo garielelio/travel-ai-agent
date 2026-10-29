@@ -1,18 +1,22 @@
 import asyncio
+import base64
+import html
 import os
 import time
 
 from langchain_core.messages import AIMessage
 
+from app.tools.flight import resolve_flight_booking
 from app.tools.itinerary.describe import describe_option
+from app.tools.lodging import resolve_hotel_booking
 from app.state import BookingHandoff, Itinerary, Option, TripSpec, TripState
 from helper import logger
 
-HANDOFF_MODEL = "claude-sonnet-4-6"      # navigation needs the stronger model; Haiku loses track on booking flows
-MAX_STEPS = 25
+HANDOFF_MODEL = "claude-sonnet-4-6"      # sonnet-5-5 rejects the forced tool_choice browser-use sends (HTTP 400)
+MAX_STEPS = 15
 HANDOFF_KINDS = {"transport", "lodging"}  # activity URLs are usually listing pages: give those as links
 
-HANDOFF_TASK = """The booking page is already open. Find this booking on it:
+HANDOFF_TASK = """The booking page is already open (it should be the seller's page for this exact item). Find this booking on it:
 {kind} "{title}", about {price:,.0f} {currency} in total, for {travelers} traveler(s), {dates}.
 Details: {details}
 Select it and continue through the booking flow until a page asks for traveler details or payment.
@@ -29,13 +33,39 @@ def needs_booking(it: Itinerary) -> list[Option]:
             if not (o.details is not None and o.details.type == "drive" and o.details.own_car)]
 
 
-async def hand_off_one(spec: TripSpec, o: Option, llm) -> BookingHandoff:
-    """One item, in its own browser window, so items can't overwrite each other's pages."""
-    from browser_use import Agent, Browser
+def launch_url(url: str, post: dict | None) -> str:
+    """A flight's checkout is a POST request. Open a tiny self-submitting form that sends it."""
+    if not post:
+        return url
+    fields = "".join(f'<input type="hidden" name="{html.escape(k)}" value="{html.escape(v)}">'
+                     for k, v in post.items())
+    page = (f'<!doctype html><body onload="document.forms[0].submit()">'
+            f'<form method="post" action="{html.escape(url)}">{fields}</form>Opening booking…</body>')
+    # A data: URL, because browser-use refuses file:// pages (they have no hostname to check)
+    return "data:text/html;base64," + base64.b64encode(page.encode("utf-8")).decode("ascii")
+
+
+def resolve_target(o: Option) -> str:
+    """Best page to open for this item: the seller's own checkout if we can find it, else the Google link."""
+    try:
+        if o.kind == "transport" and o.provider == "google_flights":
+            found = resolve_flight_booking(o)
+            if found:
+                return launch_url(*found)
+        elif o.kind == "lodging":
+            found = resolve_hotel_booking(o)
+            if found:
+                return found
+    except Exception:
+        logger.exception(f"couldn't find a direct booking link for {o.id}")
+    return o.booking_url or o.url
+
+
+async def hand_off_one(spec: TripSpec, o: Option, llm, browser, url: str, new_tab: bool) -> BookingHandoff:
+    """Drive one item to checkout in its own tab of the shared browser."""
+    from browser_use import Agent
     started = time.monotonic()
     try:
-        browser = Browser(headless=False, keep_alive=True)    # stays open for the user
-        await browser.start()
         agent = Agent(
             task=HANDOFF_TASK.format(kind=o.kind, title=o.title, price=o.price, currency=o.currency,
                                      travelers=spec.travelers, dates=f"{spec.start_date} to {spec.end_date}",
@@ -44,7 +74,13 @@ async def hand_off_one(spec: TripSpec, o: Option, llm) -> BookingHandoff:
             browser=browser,
             # Open the page in code. Passing initial_actions also turns off browser-use's
             # automatic "open the URL from the task", which would reuse the current tab.
-            initial_actions=[{"navigate": {"url": o.booking_url or o.url, "new_tab": False}}],
+            initial_actions=[{"navigate": {"url": url, "new_tab": new_tab}}],
+            flash_mode=True,                 # skip the thinking/evaluation text each step
+            use_judge=False,                 # no extra LLM call after the run
+            enable_planning=False,
+            max_actions_per_step=3,
+            vision_detail_level="low",
+            step_timeout=90,
         )
         history = await agent.run(max_steps=MAX_STEPS)
         ok = bool(history.is_successful())          # None (ran out of steps) counts as not done
@@ -61,9 +97,17 @@ async def hand_off_one(spec: TripSpec, o: Option, llm) -> BookingHandoff:
 
 
 async def run_handoffs(spec: TripSpec, items: list[Option]) -> list[BookingHandoff]:
-    from browser_use import ChatAnthropic           # ImportError here → links (handled by the node)
+    from browser_use import Browser, ChatAnthropic   # ImportError here → links (handled by the node)
     llm = ChatAnthropic(model=HANDOFF_MODEL)
-    return list(await asyncio.gather(*(hand_off_one(spec, o, llm) for o in items)))
+    # Direct links are quick API calls: look them all up at once, then drive the browser one item at a time
+    # (agents sharing one browser would fight over which tab is focused).
+    urls = await asyncio.gather(*(asyncio.to_thread(resolve_target, o) for o in items))
+    browser = Browser(headless=False, keep_alive=True)      # stays open for the user
+    await browser.start()
+    results = []
+    for i, (o, url) in enumerate(zip(items, urls)):
+        results.append(await hand_off_one(spec, o, llm, browser, url, new_tab=i > 0))
+    return results
 
 
 def handoff_message(items: list[Option], results: list[BookingHandoff]) -> str:
@@ -71,8 +115,8 @@ def handoff_message(items: list[Option], results: list[BookingHandoff]) -> str:
     opened = [o for o in items if by_id.get(o.id) and by_id[o.id].status == "at_checkout"]
     lines = []
     if opened:
-        lines.append(f"I opened {len(opened)} of {len(items)} bookings at checkout, each in its own browser "
-                     "window. Review the details and pay there; I haven't entered any personal or payment information.")
+        lines.append(f"I opened {len(opened)} of {len(items)} bookings at checkout, each in its own tab "
+                     "of one browser window. Review the details and pay there; I haven't entered any personal or payment information.")
     rest = [o for o in items if o not in opened]
     if rest:
         lines.append("Continue to booking:" if not opened else "These need you to continue yourself:")
