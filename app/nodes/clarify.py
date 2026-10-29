@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from helper import logger
 load_dotenv()
 
-from langchain.messages import HumanMessage, SystemMessage
+from langchain.messages import AIMessage, HumanMessage, SystemMessage
 # from langchain_ollama import ChatOllama
 from langchain_anthropic import ChatAnthropic
 from langgraph.types import interrupt
@@ -33,12 +33,12 @@ Don't ask about anything else, and don't suggest values."""),
         *state["messages"],
     ])
     return {
-        "messages": [response],
+        "messages": [AIMessage(content=response.text)],
         "clarify_rounds": state.get("clarify_rounds", 0) + 1,
     }
 
 def wait_user_response(state: TripState):
     logger.info("Waiting for user response...")
-    question = state["messages"][-1].content
+    question = state["messages"][-1].text
     answer = interrupt({"type": "clarify", "question": question})
     return {"messages": [HumanMessage(content=answer)]}

@@ -68,13 +68,13 @@ class TripPlan(BaseModel):
 
 @lru_cache(maxsize=1)
 def _planner():
-    return ChatAnthropic(model=PLANNER_MODEL, temperature=0, max_tokens=8000).with_structured_output(TripPlan)
+    return ChatAnthropic(model=PLANNER_MODEL, max_tokens=8000).with_structured_output(TripPlan)
 
 def _ask_llm(messages: list[BaseMessage]) -> TripPlan | None:
     try:
         return _planner().invoke(messages)
     except Exception as e:
-        logger(f"planner LLM failed: {e!r}")
+        logger.error(f"planner LLM failed: {e!r}")
         return None
 
 # ─────────────────────────────────────────────── prompt generation
@@ -121,7 +121,7 @@ def check_plan(spec: TripSpec, plan: TripPlan, found: dict[str, Option]) -> Itin
 
     for d in sorted(plan.days, key=lambda d: d.day):
         if not 1 <= d.day <= n_days or any(x.day == d.day for x in days):
-            logger(f"dropping day {d.day} (outside the trip or repeated)")
+            logger.info(f"dropping day {d.day} (outside the trip or repeated)")
             continue
         items = []
         for e in d.entries:
@@ -136,7 +136,7 @@ def check_plan(spec: TripSpec, plan: TripPlan, found: dict[str, Option]) -> Itin
             elif opt is not None and all(a.id != opt.id for a in activities):
                 activities.append(opt)
             if e.ref and opt is None:
-                logger(f"ref {e.ref!r} is unknown or a second transport/lodging; marking as suggestion")
+                logger.info(f"ref {e.ref!r} is unknown or a second transport/lodging; marking as suggestion")
             time = e.time.strip()
             items.append(ItineraryItem(
                 time=time if TIME.match(time) else "",
@@ -176,7 +176,7 @@ def make_itinerary(spec: TripSpec, options: dict[str, list[Option]],
     itinerary = check_plan(spec, plan, found)
     if itinerary.remaining() < 0 and _cheaper_plan_possible(spec, options):
         over = -itinerary.remaining()
-        logger(f"plan is {over:.0f} {spec.currency} over budget; asking for one revision")
+        logger.info(f"plan is {over:.0f} {spec.currency} over budget; asking for one revision")
         revised = _ask_llm(messages + [
             AIMessage(plan.model_dump_json()),
             HumanMessage(f"The options in your plan cost {itinerary.total():,.0f} {spec.currency}, "

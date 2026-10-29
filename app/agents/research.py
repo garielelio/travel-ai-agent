@@ -44,12 +44,12 @@ def resolve_picks(research: ResearchResult, found: dict[str, Option]) -> list[Op
     """Turn the agent's refs back into full Options. Unknown refs are dropped,
     so the model can't invent an option, a price, or a URL."""
     options: list[Option] = []
-    uses: dict[str, int] = []
+    uses: dict[str, int] = {}
 
     for pick in research.picks:
         opt = found.get(pick.ref.strip())
         if opt is None:
-            logger(f"dropping unknown ref {pick.ref!r}")
+            logger.info(f"dropping unknown ref {pick.ref!r}")
             continue
         n = uses.get(opt.id, 0)
         if n and opt.kind != "activity":   # same route/hotel picked twice
@@ -78,7 +78,7 @@ def make_research_node(state_key: str, tools: list, system_prompt:str, agent=Non
     """
     if agent is None:
         agent = create_agent(
-            model=ChatAnthropic(model=HAIKU, temperature=0),
+            model=ChatAnthropic(model=HAIKU),
             tools=tools,
             system_prompt=system_prompt,
             response_format=ToolStrategy(ResearchResult),   # retries on a malformed answer
@@ -86,22 +86,22 @@ def make_research_node(state_key: str, tools: list, system_prompt:str, agent=Non
         )
 
     def node(state: TripState):
-        logger(f"Starting {state_key} research...")
+        logger.info(f"Starting {state_key} research...")
         brief = spec_brief(state["spec"], state_key)   # later: feedback=state.get("research_feedback")
         try:
             result = agent.invoke({"messages": [HumanMessage(brief)]},
                                   {"recursion_limit": RECURSION_LIMIT})
         except Exception as e:                         # one failed domain shouldn't kill the run
-            logger(f"{state_key} research failed: {e!r}")
+            logger.error(f"{state_key} research failed: {e!r}")
             return {state_key: []}
 
         research: ResearchResult | None = result.get("structured_response")
         if research is None:
-            logger(f"{state_key} research returned no structured answer")
+            logger.info(f"{state_key} research returned no structured answer")
             return {state_key: []}
 
         options = resolve_picks(research, collect_options(result["messages"]))
-        logger(f"{state_key}: {len(options)} option(s). {research.summary}")
+        logger.info(f"{state_key}: {len(options)} option(s). {research.summary}")
         return {state_key: options}
 
     node.__name__ = state_key

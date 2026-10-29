@@ -38,7 +38,7 @@ def convert_to_option(flight: dict, params: dict, page_url: str, quoted_at: date
         id=new_ref("flight"),
         kind="transport",
         title=f"{airline} {route}, {stop_txt}",
-        price=float(f["price"]),
+        price=float(flight["price"]),
         currency=params["currency"],
         quoted_at=quoted_at,
         url=page_url,
@@ -93,7 +93,7 @@ def search_flights(
     try:
         data = serpapi_search(params)
     except Exception as e:
-        return "Search failed: {e}", []
+        return f"Search failed: {e}", []
 
     # Get the page URL
     page_url = data.get("search_metadata", {}).get("google_flights_url", "https://www.google.com/travel/flights")

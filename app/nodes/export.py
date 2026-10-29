@@ -20,9 +20,9 @@ def export_itinerary(state: TripState):
     try:
         path = write_itinerary_xlsx(spec, it, alternatives, EXPORT_DIR / export_filename(spec))
     except OSError as e:
-        logger(f"Excel export failed: {e!r}")
+        logger.error(f"Excel export failed: {e!r}")
         return {"export_path": None,
                 "messages": [AIMessage(summary + "\n\nI couldn't save the spreadsheet: " + str(e))]}
-    logger(f"Saved itinerary to {path}")
+    logger.info(f"Saved itinerary to {path}")
     return {"export_path": str(path),
             "messages": [AIMessage(summary + f"\n\nI saved the full itinerary to {path}.")]}

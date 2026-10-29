@@ -20,7 +20,7 @@ def route_after_intake(state: TripState):
 
 # def build_itinerary(state: TripState):
 #     """ONLY A STUB CURRENTLY. THE REAL VERSION RANKS OPTIONS AND BUILDS DAY-TO-DAY PLAN."""
-#     logger("BUILDING INTINERARY STUB")
+#     logger.info("BUILDING INTINERARY STUB")
 #     return {"itinerary": {
 #         "transport": state.get("transport", [])[:1],
 #         "lodging": state.get("lodging", [])[:1],

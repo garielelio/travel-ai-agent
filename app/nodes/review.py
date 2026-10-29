@@ -69,7 +69,7 @@ INTERPRET_PROMPT = """You read a traveler's reply to a draft trip plan and decid
 
 @lru_cache(maxsize=1)
 def _interpreter():
-    return ChatAnthropic(model=HAIKU, temperature=0).with_structured_output(FeedbackDecision)
+    return ChatAnthropic(model=HAIKU).with_structured_output(FeedbackDecision)
 
 def _ask_llm(spec: TripSpec, state: TripState, answer: str) -> FeedbackDecision | None:
     options = {k: state.get(k) or [] for k in RESEARCH}

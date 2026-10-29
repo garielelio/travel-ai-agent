@@ -70,7 +70,7 @@ def search_hotels(location: str, check_in: str, check_out: str, adults: int = 1,
         try:
             options.append(_to_option(p, params, page, nights, quoted_at))
         except (KeyError, ValueError, TypeError) as e:
-            logger(f"skipping malformed hotel result: {e!r}")
+            logger.error(f"skipping malformed hotel result: {e!r}")
 
     def line(o: Option) -> str:
         nightly = f"{o.details.nightly_rate:.0f}/night" if o.details.nightly_rate else "?/night"

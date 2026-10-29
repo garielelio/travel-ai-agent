@@ -1,6 +1,5 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 import math
-import time
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, model_validator
@@ -21,8 +20,8 @@ MAX_TRANSIT = 3
 class GroundRoutesInput(BaseModel):
     origin: str = Field(description="Starting city or address, e.g. 'Toronto, ON'")
     destination: str = Field(description="Destination city or address, e.g. 'Montreal, QC'")
-    depart_date: str = Field(description="Outbound travel date. The format is YYYY-MM-DD")
-    return_date: str = Field(description="Return travel date. The format is YYYY-MM-DD")
+    depart_date: date = Field(description="Outbound travel date. The format is YYYY-MM-DD")
+    return_date: date = Field(description="Return travel date. The format is YYYY-MM-DD")
     travelers: int = Field(default=1, ge=1, description="Number of travelers")
     currency: str = Field("USD", min_length=3, max_length=3, description="Trip currency code, e.g. CAD")
     own_car: bool = Field(True, description="False if the travelers have no car and would rent one")
@@ -113,7 +112,7 @@ def build_transit_content(o: Option) -> str:
     args_schema=GroundRoutesInput,
     response_format="content_and_artifact"
 )
-def search_ground_routes(origin: str, destination: str, depart_date: str, return_date: str, travelers: int = 1, currency: str = "USD", own_car: bool = True) -> Option:
+def search_ground_routes(origin: str, destination: str, depart_date: date, return_date: date, travelers: int = 1, currency: str = "USD", own_car: bool = True) -> Option:
     """Check driving and public transit (intercity bus/train) between two places.
 
     Call this FIRST: the driving time tells you how far apart the places are.
@@ -163,8 +162,8 @@ def search_ground_routes(origin: str, destination: str, depart_date: str, return
             lines.append(build_transit_content(opt))
             found += 1
 
-            if not found:
-                lines.append("transit: no routes found")
+        if not found:
+            lines.append("transit: no routes found")
 
     except Exception as e:
         lines.append(f"transit: no routes ({e})")
