@@ -168,6 +168,7 @@ class TripState(TypedDict):
     itinerary: dict | None
     budget_ok: bool
     revisions: int
+    user_feedback: list[str]                     # the user's change requests, oldest first
     research_feedback: dict[str, str] | None    # {domain: what to change}; None = research everything
     export_path: str | None
     approval: dict | None

@@ -30,7 +30,7 @@ def spec_brief(spec: TripSpec, state_key: str, feedback: str | None = None) -> s
         f"Notes: {spec.notes or 'none'}.",
     ]
 
-    if feedback:  # Hook for the validate_budget / edit loop later (not yet implemented)
+    if feedback:  # from validate_budget or the user's change request
         lines.append(f"Feedback on the previous plan: {feedback}")
     return "\n".join(lines)
 
@@ -86,23 +86,28 @@ def make_research_node(state_key: str, tools: list, system_prompt:str, agent=Non
         )
 
     def node(state: TripState):
+        requested = state.get("research_feedback")     # None = research everything
+        if requested and state_key not in requested:
+            return {}                                  # keep this domain's earlier results
+
         logger.info(f"Starting {state_key} research...")
-        brief = spec_brief(state["spec"], state_key)   # later: feedback=state.get("research_feedback")
+        brief = spec_brief(state["spec"], state_key, (requested or {}).get(state_key))
+        nothing = {} if requested else {state_key: []}   # a failed retry keeps the earlier results
         try:
             result = agent.invoke({"messages": [HumanMessage(brief)]},
                                   {"recursion_limit": RECURSION_LIMIT})
         except Exception as e:                         # one failed domain shouldn't kill the run
             logger.error(f"{state_key} research failed: {e!r}")
-            return {state_key: []}
+            return nothing
 
         research: ResearchResult | None = result.get("structured_response")
         if research is None:
             logger.info(f"{state_key} research returned no structured answer")
-            return {state_key: []}
+            return nothing
 
         options = resolve_picks(research, collect_options(result["messages"]))
         logger.info(f"{state_key}: {len(options)} option(s). {research.summary}")
-        return {state_key: options}
+        return {state_key: options} if options else nothing
 
     node.__name__ = state_key
     node.agent = agent          # exposed for tests
